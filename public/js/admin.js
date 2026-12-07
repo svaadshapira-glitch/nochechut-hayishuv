@@ -493,9 +493,9 @@ async function office() {
 // =============== AUDIT ===============
 const ACTION_TEXT = {
   created: 'נוצר', updated: 'עודכן', deactivated: 'הוסר', password_reset: 'איפוס סיסמה', password_changed: 'החלפת סיסמה',
-  created_manual: 'דיווח ידני נוסף', corrected: 'דיווח תוקן', deleted: 'דיווח נמחק', reviewed: 'נבדק ואושר', exported: 'הופק דוח',
+  created_manual: 'דיווח ידני נוסף', corrected: 'דיווח תוקן', deleted: 'דיווח נמחק', reviewed: 'נבדק ואושר', exported: 'הופק דוח', setup: 'הקמת המערכת',
 };
-const ENTITY_TEXT = { user: 'משתמש', shift: 'משמרת', office: 'משרד', report: 'דוח' };
+const ENTITY_TEXT = { organization: 'יישוב', user: 'משתמש', shift: 'משמרת', office: 'משרד', report: 'דוח' };
 
 async function audit() {
   const [{ entries }, { attempts, flagLabels }] = await Promise.all([api('/admin/audit'), api('/admin/attempts')]);

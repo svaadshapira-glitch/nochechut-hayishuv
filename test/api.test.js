@@ -151,3 +151,10 @@ test('new employee must change temporary password', async () => {
   assert.equal((await r.req('/api/auth/change-password', { method: 'POST', body: { currentPassword: 'TempPass1', newPassword: 'MyNewPass1' } })).status, 200);
   assert.equal((await r.req('/api/attendance/challenge', { method: 'POST', body: { action: 'start' } })).status, 200);
 });
+
+test('first-run setup is closed once users exist', async () => {
+  const c = new Client();
+  assert.equal((await c.req('/api/setup/status')).body.needed, false);
+  const r = await c.req('/api/setup', { method: 'POST', body: { orgName: 'פורץ', adminName: 'פורץ', username: 'hacker', password: 'Password1!', lat: 31.7, lng: 35.2 } });
+  assert.equal(r.status, 403);
+});

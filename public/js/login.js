@@ -3,6 +3,9 @@ import { api, $, icon, registerSW } from './common.js';
 registerSW();
 $('#logo').innerHTML = icon('clock');
 
+// first run → setup screen
+api('/setup/status').then((s) => { if (s.needed) location.href = '/setup'; }).catch(() => {});
+
 // already logged in?
 api('/me').then((me) => go(me.user.role, me.user.mustChangePassword)).catch(() => {});
 

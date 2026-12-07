@@ -1,6 +1,6 @@
 // Service worker: caches the app shell only. API data is never cached (always fresh, server-timed).
-const CACHE = 'nochechut-v1';
-const SHELL = ['/', '/app', '/admin', '/css/styles.css', '/js/common.js', '/js/app.js', '/js/admin.js', '/js/login.js',
+const CACHE = 'nochechut-v2';
+const SHELL = ['/', '/app', '/admin', '/setup', '/js/setup.js', '/css/styles.css', '/js/common.js', '/js/app.js', '/js/admin.js', '/js/login.js',
   '/js/location.js', '/js/pwchange.js', '/manifest.webmanifest', '/icons/icon.svg'];
 
 self.addEventListener('install', (e) => {

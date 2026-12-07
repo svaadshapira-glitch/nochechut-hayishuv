@@ -10,6 +10,7 @@ import { errorHandler, AppError } from './errors.js';
 import authRoutes from './routes/auth.js';
 import attendanceRoutes from './routes/attendance.js';
 import adminRoutes from './routes/admin.js';
+import setupRoutes from './routes/setup.js';
 
 const publicDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 
@@ -42,6 +43,7 @@ export function createApp() {
   api.use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
   api.use(csrfGuard);
   api.use('/auth', authRoutes);
+  api.use('/setup', setupRoutes);
   api.use(authenticate);
   api.use('/', attendanceRoutes);
   api.use('/admin', requireRole('admin', 'super_admin'), adminRoutes);
