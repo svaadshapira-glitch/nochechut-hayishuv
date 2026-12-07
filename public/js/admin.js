@@ -312,17 +312,18 @@ async function users() {
         <button class="btn teal" id="u-add">${icon('plus')}הוספת עובד/ת</button>
       </div>
       <div class="table-wrap"><table class="table">
-        <thead><tr><th>שם</th><th>תפקיד</th><th>שם משתמש</th><th>הרשאה</th><th>טלפון</th><th>כניסה אחרונה</th><th>סטטוס</th><th></th></tr></thead>
+        <thead><tr><th>שם</th><th>תפקיד</th><th>כניסה</th><th>הרשאה</th><th>טלפון</th><th>כניסה אחרונה</th><th>סטטוס</th><th></th></tr></thead>
         <tbody>${S.users.map((u) => `<tr>
           <td><strong>${esc(u.full_name)}</strong></td><td>${esc(u.job_title)}</td>
-          <td dir="ltr" style="text-align:right">${esc(u.username)}</td>
+          <td>${u.link_login ? '<span class="sub">כניסה בקישור</span>' : `<span dir="ltr">${esc(u.username)}</span>`}</td>
           <td>${u.role === 'admin' ? '<span class="badge">מנהל/ת</span>' : 'עובד/ת'}</td>
           <td dir="ltr" style="text-align:right">${esc(u.phone)}</td>
           <td class="num sub">${u.last_login_at ? fmtDateTime(u.last_login_at, S.tz) : '—'}</td>
-          <td>${u.active ? '<span class="badge in">פעיל</span>' : '<span class="badge">לא פעיל</span>'}${u.must_change_password && u.active ? ' <span class="badge warn">סיסמה זמנית</span>' : ''}</td>
+          <td>${u.active ? '<span class="badge in">פעיל</span>' : '<span class="badge">לא פעיל</span>'}${u.must_change_password && u.active && !u.link_login ? ' <span class="badge warn">סיסמה זמנית</span>' : ''}${u.link_login && u.active && !u.last_login_at ? ' <span class="badge warn">טרם התחבר/ה</span>' : ''}</td>
           <td class="actions">
             <button class="btn ghost sm" data-u-edit="${u.id}" aria-label="עריכה">${icon('edit')}</button>
-            <button class="btn ghost sm" data-u-pw="${u.id}" aria-label="איפוס סיסמה">${icon('key')}</button>
+            ${u.role === 'employee' && u.active ? `<button class="btn teal sm" data-u-link="${u.id}">${icon('send')}שליחת קישור</button>` : ''}
+            ${u.role !== 'employee' ? `<button class="btn ghost sm" data-u-pw="${u.id}" aria-label="איפוס סיסמה">${icon('key')}</button>` : ''}
             ${u.active && u.id !== S.me.user.id ? `<button class="btn danger sm" data-u-del="${u.id}" aria-label="הסרה">${icon('trash')}</button>` : ''}
           </td></tr>`).join('')}
         </tbody></table></div>
@@ -330,6 +331,12 @@ async function users() {
   $('#u-add').onclick = () => userForm(null);
   $$('[data-u-edit]', main).forEach((b) => (b.onclick = () => userForm(S.users.find((u) => u.id == b.dataset.uEdit))));
   $$('[data-u-pw]', main).forEach((b) => (b.onclick = () => resetPw(S.users.find((u) => u.id == b.dataset.uPw))));
+  $$('[data-u-link]', main).forEach((b) => (b.onclick = async () => {
+    const u = S.users.find((x) => x.id == b.dataset.uLink);
+    if (u.last_login_at && !(await confirmDialog({ title: `קישור חדש ל${u.full_name}`, text: 'שליחת קישור חדש תנתק את הטלפון הקודם (למשל אם הוחלף או אבד). להמשיך?', okText: 'יצירת קישור' }))) return;
+    try { const l = await api(`/admin/users/${u.id}/login-link`, { method: 'POST' }); showLink(u, l); users(); }
+    catch (e) { toast(e.message, 'error'); }
+  }));
   $$('[data-u-del]', main).forEach((b) => (b.onclick = async () => {
     const u = S.users.find((x) => x.id == b.dataset.uDel);
     if (!(await confirmDialog({ title: `הסרת ${u.full_name}`, text: 'העובד/ת לא יוכל/תוכל להתחבר. היסטוריית הנוכחות תישמר.', okText: 'הסרה', danger: true }))) return;
@@ -356,10 +363,11 @@ function userForm(u) {
         <div class="field"><label>טלפון</label><input class="input" id="u-phone" dir="ltr" value="${esc(u?.phone || '')}" inputmode="tel"></div>
       </div>
       ${isNew ? `
-      <div class="row">
-        <div class="field"><label>שם משתמש (אנגלית)</label><input class="input" id="u-user" dir="ltr" required pattern="[a-zA-Z0-9._-]{3,}" autocapitalize="none"></div>
-        <div class="field"><label>סיסמה זמנית</label><input class="input" id="u-pass" dir="ltr" value="${pw}" required minlength="8"><span class="hint">תוחלף על ידי העובד/ת בכניסה הראשונה</span></div>
-      </div>` : ''}
+      <div class="row hidden" id="u-cred">
+        <div class="field"><label>שם משתמש (אנגלית)</label><input class="input" id="u-user" dir="ltr" pattern="[a-zA-Z0-9._-]{3,}" autocapitalize="none"></div>
+        <div class="field"><label>סיסמה זמנית</label><input class="input" id="u-pass" dir="ltr" value="${pw}" minlength="8"><span class="hint">תוחלף בכניסה הראשונה</span></div>
+      </div>
+      <p class="hint muted" id="u-linkhint">${icon('send')} העובד/ת יקבל/תקבל קישור כניסה אישי לוואטסאפ — בלי שם משתמש וסיסמה.</p>` : ''}
       <div class="row">
         <div class="field"><label>הרשאה</label><select class="input" id="u-role">
           <option value="employee" ${u?.role !== 'admin' ? 'selected' : ''}>עובד/ת — רואה רק את הנתונים שלו/ה</option>
@@ -370,15 +378,25 @@ function userForm(u) {
       <div class="btn-row"><button class="btn teal">${icon('check')}שמירה</button><button class="btn ghost" type="button" data-close>ביטול</button></div>
     </form>`, {
     onMount: (m, close) => {
+      const roleSel = m.querySelector('#u-role');
+      const syncRole = () => {
+        const admin = roleSel.value === 'admin';
+        m.querySelector('#u-cred')?.classList.toggle('hidden', !admin);
+        m.querySelector('#u-linkhint')?.classList.toggle('hidden', admin);
+      };
+      roleSel.addEventListener('change', syncRole); syncRole();
       m.querySelector('#u-form').onsubmit = async (ev) => {
         ev.preventDefault();
         const v = (id) => m.querySelector(id)?.value;
         try {
           if (isNew) {
-            const body = { fullName: v('#u-name'), jobTitle: v('#u-title'), phone: v('#u-phone'), username: v('#u-user'), password: v('#u-pass'), role: v('#u-role') };
-            await api('/admin/users', { method: 'POST', body });
+            const admin = v('#u-role') === 'admin';
+            const body = { fullName: v('#u-name'), jobTitle: v('#u-title'), phone: v('#u-phone'), role: v('#u-role') };
+            if (admin) Object.assign(body, { username: v('#u-user'), password: v('#u-pass') });
+            const r = await api('/admin/users', { method: 'POST', body });
             close();
-            modal(`<h2>העובד/ת נוסף/ה בהצלחה</h2><p>יש למסור את פרטי הכניסה:</p>
+            if (r.link) showLink(r.user, r.link);
+            else modal(`<h2>המנהל/ת נוסף/ה בהצלחה</h2><p>יש למסור את פרטי הכניסה:</p>
               <dl class="kv"><dt>כתובת</dt><dd dir="ltr">${esc(location.origin)}</dd><dt>שם משתמש</dt><dd dir="ltr">${esc(body.username)}</dd><dt>סיסמה זמנית</dt><dd dir="ltr"><strong>${esc(body.password)}</strong></dd></dl>
               <div class="btn-row" style="margin-top:16px"><button class="btn teal" data-close>סגירה</button></div>`);
           } else {
@@ -387,6 +405,38 @@ function userForm(u) {
           }
           users();
         } catch (e) { const el = m.querySelector('#u-err'); el.textContent = e.message; el.classList.remove('hidden'); }
+      };
+    },
+  });
+}
+
+function waPhone(phone) {
+  const d = (phone || '').replace(/\D/g, '');
+  if (!d) return '';
+  if (d.startsWith('972')) return d;
+  if (d.startsWith('0')) return `972${d.slice(1)}`;
+  return d;
+}
+
+function showLink(u, l) {
+  const first = (u.full_name || '').split(' ')[0];
+  const code = `${l.code.slice(0, 3)} ${l.code.slice(3)}`;
+  const text = `שלום ${first}, זה הקישור האישי שלך לדיווח נוכחות:\n${l.url}\n\nלוחצים עליו פעם אחת מהטלפון — ומשם המערכת זוכרת אותך.\nאם תתבקש/י קוד כניסה: ${l.code}`;
+  const wa = `https://wa.me/${waPhone(u.phone)}?text=${encodeURIComponent(text)}`;
+  modal(`
+    <h2>קישור כניסה ל${esc(u.full_name)}</h2>
+    <p class="muted">שלחו את ההודעה לטלפון של העובד/ת. לחיצה אחת על הקישור — ומשם הטלפון מחובר קבוע. הקישור בתוקף 7 ימים.</p>
+    <a class="btn teal block" href="${esc(wa)}" target="_blank" rel="noopener">${icon('send')}שליחה בוואטסאפ${u.phone ? '' : ' (בחירת איש קשר)'}</a>
+    <div class="field" style="margin-top:16px">
+      <label>או העתקת הקישור</label>
+      <div class="row" style="flex-wrap:nowrap"><input class="input" id="l-url" dir="ltr" readonly value="${esc(l.url)}"><button class="btn ghost" style="flex:0 0 auto" id="l-copy">העתקה</button></div>
+    </div>
+    <div class="stat" style="text-align:center"><div class="k">קוד כניסה (אם יתבקש)</div><div class="v num" style="letter-spacing:4px">${esc(code)}</div></div>
+    <div class="btn-row" style="margin-top:16px"><button class="btn ghost" data-close>סגירה</button></div>`, {
+    onMount: (m) => {
+      m.querySelector('#l-copy').onclick = async () => {
+        try { await navigator.clipboard.writeText(text); toast('ההודעה הועתקה'); }
+        catch { m.querySelector('#l-url').select(); document.execCommand('copy'); toast('הקישור הועתק'); }
       };
     },
   });
@@ -493,7 +543,7 @@ async function office() {
 // =============== AUDIT ===============
 const ACTION_TEXT = {
   created: 'נוצר', updated: 'עודכן', deactivated: 'הוסר', password_reset: 'איפוס סיסמה', password_changed: 'החלפת סיסמה',
-  created_manual: 'דיווח ידני נוסף', corrected: 'דיווח תוקן', deleted: 'דיווח נמחק', reviewed: 'נבדק ואושר', exported: 'הופק דוח', setup: 'הקמת המערכת',
+  created_manual: 'דיווח ידני נוסף', corrected: 'דיווח תוקן', deleted: 'דיווח נמחק', reviewed: 'נבדק ואושר', exported: 'הופק דוח', login_link: 'נשלח קישור כניסה', setup: 'הקמת המערכת',
 };
 const ENTITY_TEXT = { organization: 'יישוב', user: 'משתמש', shift: 'משמרת', office: 'משרד', report: 'דוח' };
 

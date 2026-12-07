@@ -137,7 +137,13 @@ $('#main-btn').addEventListener('click', async () => {
   } else report('start');
 });
 
-$('#logout').addEventListener('click', logout);
+$('#logout').addEventListener('click', async () => {
+  if (state.me?.user.linkLogin) {
+    const ok = await confirmDialog({ title: 'להתנתק מהטלפון?', text: 'אין צורך להתנתק — הטלפון זוכר אותך.\nאם תתנתקי, תצטרכי קישור או קוד חדש מהמנהל כדי להיכנס שוב.', okText: 'התנתקות', cancelText: 'הישארות מחוברת', danger: true });
+    if (!ok) return;
+  }
+  logout();
+});
 
 // ---------------- history ----------------
 let histRange = 'week';

@@ -6,6 +6,8 @@ import { hashPassword } from '../auth.js';
 import { audit } from '../audit.js';
 import { FLAG_LABELS } from '../geo.js';
 import { buildAttendanceWorkbook } from '../reports.js';
+import { createLoginLink } from '../loginLinks.js';
+import crypto from 'node:crypto';
 
 const router = Router();
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -63,34 +65,58 @@ router.get('/dashboard', async (req, res) => {
 // ---------------- users ----------------
 router.get('/users', async (req, res) => {
   const { rows } = await q(
-    `select id, full_name, username, role, job_title, phone, active, must_change_password, last_login_at, created_at
+    `select id, full_name, username, role, job_title, phone, active, must_change_password, link_login, last_login_at, created_at
        from users where org_id=$1 order by active desc, full_name`, [req.user.org_id]);
   res.json({ users: rows });
 });
 
 const userCreate = z.object({
   fullName: z.string().trim().min(2).max(100),
-  username: z.string().trim().min(3).max(50).regex(/^[a-zA-Z0-9._-]+$/),
-  password: z.string().min(8).max(200),
+  username: z.string().trim().min(3).max(50).regex(/^[a-zA-Z0-9._-]+$/).optional(),
+  password: z.string().min(8).max(200).optional(),
   role: z.enum(['employee', 'admin']).default('employee'),
   jobTitle: z.string().trim().max(100).default(''),
   phone: z.string().trim().max(30).default(''),
 });
 
+const linkUrl = (req, token) => `${req.protocol}://${req.get('host')}/join#t=${token}`;
+
+// Employees sign in with a personal link (no username/password). Admins need a password.
 router.post('/users', async (req, res) => {
   const b = parse(userCreate, req.body);
-  const hash = await hashPassword(b.password);
-  const user = await tx(async (c) => {
-    const exists = await c.query('select 1 from users where lower(username)=lower($1)', [b.username]);
+  const linkLogin = b.role === 'employee' && !b.password;
+  if (!linkLogin && (!b.username || !b.password)) throw new AppError(400, 'VALIDATION', 'למנהל יש להגדיר שם משתמש וסיסמה');
+  const username = linkLogin ? `u-${crypto.randomBytes(5).toString('hex')}` : b.username;
+  const hash = await hashPassword(linkLogin ? crypto.randomBytes(32).toString('hex') : b.password);
+  const out = await tx(async (c) => {
+    const exists = await c.query('select 1 from users where lower(username)=lower($1)', [username]);
     if (exists.rowCount) throw new AppError(409, 'USERNAME_TAKEN', 'שם המשתמש כבר תפוס');
     const { rows } = await c.query(
-      `insert into users (org_id, full_name, username, password_hash, role, job_title, phone, must_change_password)
-       values ($1,$2,$3,$4,$5,$6,$7,true) returning *`,
-      [req.user.org_id, b.fullName, b.username, hash, b.role, b.jobTitle, b.phone]);
+      `insert into users (org_id, full_name, username, password_hash, role, job_title, phone, must_change_password, link_login)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9) returning *`,
+      [req.user.org_id, b.fullName, username, hash, b.role, b.jobTitle, b.phone, !linkLogin, linkLogin]);
     await audit(c, req, { entity: 'user', entityId: rows[0].id, action: 'created', after: publicUser(rows[0]) });
-    return rows[0];
+    const link = linkLogin ? await createLoginLink(c, rows[0].id, req.user.id) : null;
+    return { user: rows[0], link };
   });
-  res.status(201).json({ user: publicUser(user) });
+  res.status(201).json({
+    user: publicUser(out.user),
+    link: out.link && { url: linkUrl(req, out.link.token), code: out.link.code, expiresAt: out.link.expiresAt },
+  });
+});
+
+router.post('/users/:id/login-link', async (req, res) => {
+  const userId = parse(id, req.params.id);
+  const link = await tx(async (c) => {
+    const u = await getUserInOrg(c, userId, req.user.org_id);
+    if (!u.active) throw new AppError(400, 'INACTIVE', 'העובד/ת אינו/ה פעיל/ה');
+    if (u.role !== 'employee') throw new AppError(400, 'ADMIN_LINK', 'כניסה בקישור זמינה לעובדים בלבד. למנהלים — איפוס סיסמה.');
+    const l = await createLoginLink(c, userId, req.user.id);
+    await c.query('update users set link_login = true where id=$1', [userId]);
+    await audit(c, req, { entity: 'user', entityId: userId, action: 'login_link' });
+    return l;
+  });
+  res.json({ url: linkUrl(req, link.token), code: link.code, expiresAt: link.expiresAt });
 });
 
 const userPatch = z.object({

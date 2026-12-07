@@ -9,15 +9,17 @@ const DUMMY_HASH = bcrypt.hashSync('timing-safe-dummy', 10);
 export const hashPassword = (pw) => bcrypt.hash(pw, 12);
 export const verifyPassword = (pw, hash) => bcrypt.compare(pw, hash || DUMMY_HASH);
 
-export function setSession(res, user) {
+// long = device paired with a personal link (employees): stays signed in for a year
+export function setSession(res, user, { long = false } = {}) {
+  const hours = long ? 365 * 24 : config.sessionHours;
   const token = jwt.sign({ sub: user.id, ver: user.token_version }, config.jwtSecret, {
-    expiresIn: `${config.sessionHours}h`, algorithm: 'HS256',
+    expiresIn: `${hours}h`, algorithm: 'HS256',
   });
   res.cookie(config.cookieName, token, {
     httpOnly: true,
     secure: config.isProd,
     sameSite: 'strict',
-    maxAge: config.sessionHours * 3600 * 1000,
+    maxAge: hours * 3600 * 1000,
     path: '/',
   });
 }
@@ -40,7 +42,7 @@ export async function authenticate(req, _res, next) {
   }
   const { rows } = await q(
     `select u.id, u.org_id, u.full_name, u.username, u.role, u.active, u.token_version,
-            u.must_change_password, o.name as org_name, o.timezone, coalesce(o.active, true) as org_active
+            u.must_change_password, u.link_login, o.name as org_name, o.timezone, coalesce(o.active, true) as org_active
        from users u left join organizations o on o.id = u.org_id
       where u.id = $1`, [payload.sub]);
   const user = rows[0];

@@ -25,18 +25,32 @@
       <p>דיווח נוכחות חכם לוועד היישוב</p>
     </header>
     <main>
-      <form class="card login-card" id="login-form" novalidate>
+      <div class="card login-card">
         <div class="alert hidden" id="login-error" role="alert"></div>
-        <div class="field">
-          <label for="username">שם משתמש</label>
-          <input class="input" id="username" name="username" autocomplete="username" autocapitalize="none" dir="ltr" required>
-        </div>
-        <div class="field">
-          <label for="password">סיסמה</label>
-          <input class="input" id="password" name="password" type="password" autocomplete="current-password" dir="ltr" required>
-        </div>
-        <button class="btn teal block" type="submit" id="login-btn">כניסה</button>
-      </form>
+        <form id="code-form" novalidate>
+          <h2 class="card-title">כניסת עובדים</h2>
+          <p class="muted" style="margin-top:-6px">קיבלת מהמנהל קישור? פשוט לחצו עליו. אפשר גם להקליד את הקוד שהגיע איתו:</p>
+          <div class="field">
+            <label for="code">קוד כניסה (6 ספרות)</label>
+            <input class="input" id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" dir="ltr" placeholder="123456" style="text-align:center;font-size:26px;letter-spacing:6px">
+          </div>
+          <button class="btn teal block" type="submit" id="code-btn">כניסה</button>
+        </form>
+        <details id="admin-login" style="margin-top:20px">
+          <summary class="muted" style="cursor:pointer">כניסת מנהל (שם משתמש וסיסמה)</summary>
+          <form id="login-form" novalidate style="margin-top:14px">
+            <div class="field">
+              <label for="username">שם משתמש</label>
+              <input class="input" id="username" name="username" autocomplete="username" autocapitalize="none" dir="ltr" required>
+            </div>
+            <div class="field">
+              <label for="password">סיסמה</label>
+              <input class="input" id="password" name="password" type="password" autocomplete="current-password" dir="ltr" required>
+            </div>
+            <button class="btn block" type="submit" id="login-btn">כניסה</button>
+          </form>
+        </details>
+      </div>
       <p class="footnote">המיקום נבדק רק ברגע הדיווח על כניסה או יציאה. אין מעקב רציף.</p>
     </main>
   </div>

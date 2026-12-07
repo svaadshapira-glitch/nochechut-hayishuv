@@ -39,7 +39,7 @@ router.get('/me', async (req, res) => {
         order by start_at`, [u.id, tz]),
   ]);
   res.json({
-    user: { id: u.id, fullName: u.full_name, role: u.role, mustChangePassword: u.must_change_password },
+    user: { id: u.id, fullName: u.full_name, role: u.role, mustChangePassword: u.must_change_password, linkLogin: u.link_login },
     org: { name: u.org_name, timezone: tz },
     offices: offices.rows,
     openShift: open.rows[0] || null,

@@ -31,3 +31,21 @@ $('#login-form').addEventListener('submit', async (e) => {
     btn.disabled = false; btn.textContent = 'כניסה';
   }
 });
+
+$('#code-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const err = $('#login-error');
+  const btn = $('#code-btn');
+  err.classList.add('hidden');
+  const code = $('#code').value.replace(/\D/g, '');
+  if (code.length !== 6) { err.textContent = 'יש להקליד קוד בן 6 ספרות'; err.classList.remove('hidden'); return; }
+  btn.disabled = true; btn.textContent = 'מתחבר…';
+  try {
+    const r = await api('/auth/link', { method: 'POST', body: { code } });
+    go(r.role);
+  } catch (ex) {
+    err.textContent = ex.message; err.classList.remove('hidden');
+  } finally {
+    btn.disabled = false; btn.textContent = 'כניסה';
+  }
+});

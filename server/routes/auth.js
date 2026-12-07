@@ -5,6 +5,7 @@ import { q } from '../db.js';
 import { parse, AppError } from '../errors.js';
 import { authenticate, setSession, clearSession, verifyPassword, hashPassword } from '../auth.js';
 import { audit } from '../audit.js';
+import { redeemLoginLink } from '../loginLinks.js';
 
 const router = Router();
 
@@ -32,6 +33,24 @@ router.post('/login', loginLimiter, async (req, res) => {
   await q('update users set last_login_at = now() where id = $1', [user.id]);
   setSession(res, user);
   res.json({ ok: true, role: user.role, mustChangePassword: user.must_change_password });
+});
+
+const linkLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 15,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  keyGenerator: (req) => ipKeyGenerator(req.ip),
+  message: { error: { code: 'RATE_LIMIT', message: 'יותר מדי ניסיונות. נסו שוב בעוד מספר דקות.' } },
+});
+const linkSchema = z.object({ token: z.string().min(20).max(100).optional(), code: z.string().max(20).optional() });
+
+// sign in with a personal link (token) or the 6-digit code that came with it
+router.post('/link', linkLimiter, async (req, res) => {
+  const b = parse(linkSchema, req.body);
+  const user = await redeemLoginLink({ token: b.token, code: b.code });
+  setSession(res, user, { long: true });
+  res.json({ ok: true, role: user.role, fullName: user.full_name });
 });
 
 router.post('/logout', (req, res) => {

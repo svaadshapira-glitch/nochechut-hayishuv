@@ -197,7 +197,7 @@ svg.icon { width: 1.25em; height: 1.25em; flex: none; vertical-align: middle; }
 .login-hero .brand-mark svg { width: 34px; height: 34px; }
 .login-hero h1 { margin: 0; font-size: 30px; }
 .login-hero p { margin: 4px 0 0; opacity: .75; }
-.login-card { max-width: 420px; margin: -60px auto 0; width: calc(100% - 32px); padding: 26px; }
+.login-card { position: relative; z-index: 2; max-width: 420px; margin: -60px auto 0; width: calc(100% - 32px); padding: 26px; }
 .footnote { text-align: center; color: var(--muted); font-size: 13px; margin: 20px 16px; }
 
 /* ---------- modal & toast ---------- */

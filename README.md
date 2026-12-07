@@ -61,7 +61,7 @@ npm install
 cp .env.example .env   # בפיתוח אפשר בלי: יש ברירות מחדל
 npm run seed           # נתוני הדגמה: admin / Admin1234!  ·  dana / Secret1234!
 npm start              # http://localhost:3000
-npm test               # 14 בדיקות
+npm test
 ```
 
 ## העלאה לאוויר

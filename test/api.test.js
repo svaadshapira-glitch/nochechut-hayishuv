@@ -158,3 +158,35 @@ test('first-run setup is closed once users exist', async () => {
   const r = await c.req('/api/setup', { method: 'POST', body: { orgName: 'פורץ', adminName: 'פורץ', username: 'hacker', password: 'Password1!', lat: 31.7, lng: 35.2 } });
   assert.equal(r.status, 403);
 });
+
+test('employee without password: personal link + code, new link signs out old device', async () => {
+  const a = new Client();
+  await a.login('boss', 'Password1!');
+  const r = await a.req('/api/admin/users', { method: 'POST', body: { fullName: 'מירי כהן', phone: '050-1234567' } });
+  assert.equal(r.status, 201, JSON.stringify(r.body));
+  assert.equal(r.body.user.link_login, true);
+  assert.match(r.body.link.code, /^\d{6}$/);
+  const token = new URL(r.body.link.url).hash.split('t=')[1];
+
+  const phone = new Client();
+  const j = await phone.req('/api/auth/link', { method: 'POST', body: { token } });
+  assert.equal(j.status, 200);
+  const me = await phone.req('/api/me');
+  assert.equal(me.body.user.fullName, 'מירי כהן');
+  assert.equal(me.body.user.mustChangePassword, false);
+  assert.match(phone.cookie, /nh_session=/);
+
+  // the code works too (e.g. iPhone home-screen app)
+  const homeScreen = new Client();
+  assert.equal((await homeScreen.req('/api/auth/link', { method: 'POST', body: { code: r.body.link.code } })).status, 200);
+  assert.equal((await new Client().req('/api/auth/link', { method: 'POST', body: { code: '000000' === r.body.link.code ? '111111' : '000000' } })).status, 400);
+
+  // new link → old devices are signed out, old link is dead
+  const l2 = await a.req(`/api/admin/users/${r.body.user.id}/login-link`, { method: 'POST' });
+  assert.equal(l2.status, 200);
+  assert.equal((await phone.req('/api/me')).status, 401);
+  assert.equal((await new Client().req('/api/auth/link', { method: 'POST', body: { token } })).status, 400);
+
+  // employee cannot create links
+  assert.equal((await homeScreen.req(`/api/admin/users/${r.body.user.id}/login-link`, { method: 'POST' })).status, 401);
+});
