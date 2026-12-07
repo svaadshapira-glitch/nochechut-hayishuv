@@ -1,0 +1,21 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: nochechut
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-change-me}
+      POSTGRES_DB: nochechut
+    volumes: [pgdata:/var/lib/postgresql/data]
+    restart: unless-stopped
+  app:
+    build: .
+    depends_on: [db]
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgres://nochechut:${DB_PASSWORD:-change-me}@db:5432/nochechut
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
+      TRUST_PROXY: "1"
+    ports: ["3000:3000"]
+    restart: unless-stopped
+volumes:
+  pgdata:
